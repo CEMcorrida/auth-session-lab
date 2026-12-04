@@ -13,7 +13,7 @@ def demonstracao():
         _, sessoes = configuracao()
         sessoes.acesso(st.context.cookies.get(COOKIE))
     except SessaoInvalida:
-        st.html('<p><a href="/auth/login">Entrar</a></p>')
+        st.html('<p><a href="auth/login">Entrar</a></p>')
         return
     except Exception:
         st.error("O serviço de sessão está temporariamente indisponível.")
@@ -21,7 +21,7 @@ def demonstracao():
     st.title("Sessão ativa")
     st.caption("Ambiente de teste com dados fictícios.")
     st.table({"Experimento": ["Amostra A", "Amostra B"], "Medições fictícias": [7, 12]})
-    st.html('<form method="post" action="/auth/logout"><button type="submit">Sair</button></form>')
+    st.html('<form method="post" action="auth/logout"><button type="submit">Sair</button></form>')
 
 
 demonstracao()

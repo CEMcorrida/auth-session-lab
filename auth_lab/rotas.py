@@ -13,7 +13,7 @@ HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'; base-uri 'none'",
 }
 
 
@@ -30,7 +30,7 @@ button{{font:inherit;font-weight:600;padding:.65rem 1.15rem}} a{{color:inherit}}
 def login_aviso(mensagem="", status=200):
     aviso = f'<p role="alert">{escape(mensagem)}</p>' if mensagem else ""
     return pagina("Entrar no Laboratório de Sessões", aviso + """
-<form method="post" action="/auth/login">
+<form method="post" action="login">
 <label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="320">
 <label for="senha">Senha</label><input id="senha" name="senha" type="password" autocomplete="current-password" required maxlength="1024">
 <button type="submit">Entrar</button>
@@ -38,7 +38,7 @@ def login_aviso(mensagem="", status=200):
 
 
 def voltar():
-    return RedirectResponse("/", status_code=303, headers=HEADERS)
+    return RedirectResponse("../", status_code=303, headers=HEADERS)
 
 
 class EntradaHttp(BaseHTTPMiddleware):
@@ -50,12 +50,12 @@ class EntradaHttp(BaseHTTPMiddleware):
         if request.method == "GET" and request.url.path == "/":
             identificador = request.cookies.get(COOKIE)
             if not identificador:
-                return RedirectResponse("/auth/login", status_code=303, headers=HEADERS)
+                return RedirectResponse("auth/login", status_code=303, headers=HEADERS)
             try:
                 _, sessoes = await run_in_threadpool(self.configuracao)
                 await run_in_threadpool(sessoes.acesso, identificador)
             except SessaoInvalida:
-                return RedirectResponse("/auth/login", status_code=303, headers=HEADERS)
+                return RedirectResponse("auth/login", status_code=303, headers=HEADERS)
             except Exception:
                 return login_aviso("A autenticação está temporariamente indisponível.", 503)
             response = await call_next(request)
@@ -118,8 +118,8 @@ def rotas(configuracao):
     async def logout(request):
         if request.method == "GET":
             return pagina("Sair do Laboratório de Sessões", """
-<form method="post" action="/auth/logout"><button type="submit">Encerrar sessão</button></form>
-<p><a href="/">Voltar ao painel</a></p>""")
+<form method="post" action="logout"><button type="submit">Encerrar sessão</button></form>
+<p><a href="../">Voltar ao painel</a></p>""")
         try:
             sessoes = await origem_da_solicitacao(request)
         except RuntimeError:
@@ -131,7 +131,7 @@ def rotas(configuracao):
         except SessaoInvalida:
             confirmado = True
         except Exception:
-            return pagina("Não foi possível encerrar a sessão", '<p><a href="/auth/logout">Tentar novamente</a></p>', 503)
+            return pagina("Não foi possível encerrar a sessão", '<p><a href="logout">Tentar novamente</a></p>', 503)
         resposta = voltar() if confirmado else login_aviso(
             "Sessão do painel encerrada. O Supabase está temporariamente indisponível.")
         resposta.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="strict")

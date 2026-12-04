@@ -189,7 +189,11 @@ def main():
                     print("Mobile Chromium com Pixel 7 emulado: aprovado", flush=True)
             finally:
                 proc.terminate()
-                proc.wait(timeout=10)
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
                 servico.shutdown()
                 log.seek(0)
                 saida = log.read()
