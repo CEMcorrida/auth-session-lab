@@ -1,5 +1,6 @@
 import atexit
 from functools import lru_cache
+import logging
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,8 @@ import streamlit as st
 from auth_lab.rotas import EntradaHttp, rotas
 from auth_lab.sessoes import BancoSessoes, Sessoes, SupabaseAuth
 
+
+LOG = logging.getLogger(__name__)
 
 PAGINA = Path(__file__).with_name("pagina.py").resolve()
 
@@ -47,22 +50,25 @@ def configuracao():
         banco = BancoSessoes(sqlite=os.environ["AUTH_LAB_SQLITE"])
         cifra, chave = os.environ["AUTH_LAB_CIFRA"], "chave-simulada-local"
     else:
+        etapa = "leitura dos Secrets"
         try:
             config = st.secrets["auth_lab"]
             origem, url = config["origem"], config["url_supabase"]
+            etapa = "validação da configuração"
             projeto = re.fullmatch(r"https://([a-z0-9]+)\.supabase\.co", url)
             if not projeto or not re.fullmatch(r"https://[a-z0-9-]+\.streamlit\.app", origem):
                 raise ValueError
             cifra, chave = config["cifra"], config["chave_publicavel"]
             if not chave.startswith("sb_publishable_"):
                 raise ValueError
+            etapa = "conexão com o banco de homologação"
             banco = banco_hospedado(config, projeto[1])
-        except Exception:
+        except Exception as erro:
+            LOG.error("Falha na %s (%s)", etapa, type(erro).__name__)
             raise RuntimeError("Configure os Secrets e valide o banco exclusivo de teste.") from None
     return origem, Sessoes(banco, cifra, SupabaseAuth(url, chave))
 
 
 def opcoes_app():
-    origem, sessoes = configuracao()
-    return {"routes": rotas(sessoes, origem),
-            "middleware": [Middleware(EntradaHttp, sessoes=sessoes)]}
+    return {"routes": rotas(configuracao),
+            "middleware": [Middleware(EntradaHttp, configuracao=configuracao)]}

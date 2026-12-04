@@ -20,7 +20,7 @@ HEADERS = {
 def pagina(titulo, conteudo, status=200):
     return HTMLResponse(f"""<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{escape(titulo)} | Laborat?rio de Sess?es</title><style>
+<title>{escape(titulo)} | Laboratório de Sessões</title><style>
 body{{font:1rem system-ui;max-width:26rem;margin:10vh auto;padding:1.25rem;color:#151515}}
 label,input{{display:block}} input{{box-sizing:border-box;width:100%;margin:.3rem 0 1rem;padding:.65rem;font:inherit}}
 button{{font:inherit;font-weight:600;padding:.65rem 1.15rem}} a{{color:inherit}}
@@ -29,7 +29,7 @@ button{{font:inherit;font-weight:600;padding:.65rem 1.15rem}} a{{color:inherit}}
 
 def login_aviso(mensagem="", status=200):
     aviso = f'<p role="alert">{escape(mensagem)}</p>' if mensagem else ""
-    return pagina("Entrar no Laborat?rio de Sess?es", aviso + """
+    return pagina("Entrar no Laboratório de Sessões", aviso + """
 <form method="post" action="/auth/login">
 <label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="320">
 <label for="senha">Senha</label><input id="senha" name="senha" type="password" autocomplete="current-password" required maxlength="1024">
@@ -42,14 +42,18 @@ def voltar():
 
 
 class EntradaHttp(BaseHTTPMiddleware):
-    def __init__(self, app, sessoes):
+    def __init__(self, app, configuracao):
         super().__init__(app)
-        self.sessoes = sessoes
+        self.configuracao = configuracao
 
     async def dispatch(self, request, call_next):
         if request.method == "GET" and request.url.path == "/":
+            identificador = request.cookies.get(COOKIE)
+            if not identificador:
+                return RedirectResponse("/auth/login", status_code=303, headers=HEADERS)
             try:
-                await run_in_threadpool(self.sessoes.acesso, request.cookies.get(COOKIE))
+                _, sessoes = await run_in_threadpool(self.configuracao)
+                await run_in_threadpool(sessoes.acesso, identificador)
             except SessaoInvalida:
                 return RedirectResponse("/auth/login", status_code=303, headers=HEADERS)
             except Exception:
@@ -61,11 +65,22 @@ class EntradaHttp(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-def rotas(sessoes, origem):
+def rotas(configuracao):
+    async def origem_da_solicitacao(request):
+        origem = request.headers.get("origin")
+        if not origem or request.headers.get("sec-fetch-site") == "cross-site":
+            return None
+        origem_configurada, sessoes = await run_in_threadpool(configuracao)
+        return sessoes if origem == origem_configurada else None
+
     async def login(request):
         if request.method == "GET":
             return login_aviso()
-        if request.headers.get("origin") != origem:
+        try:
+            sessoes = await origem_da_solicitacao(request)
+        except RuntimeError:
+            return login_aviso("A autenticação está temporariamente indisponível.", 503)
+        if sessoes is None:
             return pagina("Solicitação recusada", "", 403)
         if request.headers.get("content-type", "").partition(";")[0] != "application/x-www-form-urlencoded":
             return login_aviso("Formato de formulário inválido.", 415)
@@ -102,10 +117,14 @@ def rotas(sessoes, origem):
 
     async def logout(request):
         if request.method == "GET":
-            return pagina("Sair do Laborat?rio de Sess?es", """
+            return pagina("Sair do Laboratório de Sessões", """
 <form method="post" action="/auth/logout"><button type="submit">Encerrar sessão</button></form>
 <p><a href="/">Voltar ao painel</a></p>""")
-        if request.headers.get("origin") != origem:
+        try:
+            sessoes = await origem_da_solicitacao(request)
+        except RuntimeError:
+            return login_aviso("A autenticação está temporariamente indisponível.", 503)
+        if sessoes is None:
             return pagina("Solicitação recusada", "", 403)
         try:
             confirmado = await run_in_threadpool(sessoes.sair, request.cookies.get(COOKIE))

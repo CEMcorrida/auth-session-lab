@@ -5,12 +5,12 @@ from auth_lab.sessoes import COOKIE, SessaoInvalida
 
 
 st.set_page_config(page_title="Laboratório de Sessões")
-_, sessoes = configuracao()
 
 
 @st.fragment(run_every=10)
 def demonstracao():
     try:
+        _, sessoes = configuracao()
         sessoes.acesso(st.context.cookies.get(COOKIE))
     except SessaoInvalida:
         st.html('<p><a href="/auth/login">Entrar</a></p>')
