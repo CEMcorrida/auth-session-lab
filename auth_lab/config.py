@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+import tomllib
 from urllib.parse import urlsplit
 
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
@@ -17,6 +18,7 @@ from auth_lab.sessoes import BancoSessoes, Sessoes, SupabaseAuth
 
 LOG = logging.getLogger(__name__)
 
+PROJETO_LAB = "xszekjnriuzllpmcbsdo"
 PAGINA = Path(__file__).with_name("pagina.py").resolve()
 
 
@@ -52,11 +54,19 @@ def configuracao():
     else:
         etapa = "leitura dos Secrets"
         try:
-            config = st.secrets["auth_lab"]
-            origem, url = config["origem"], config["url_supabase"]
+            if os.getenv("RENDER") == "true":
+                config = tomllib.loads(os.environ["AUTH_LAB_SECRETS"])["auth_lab"]
+                origem = os.environ["RENDER_EXTERNAL_URL"]
+                dominio = r"onrender\.com"
+            else:
+                config = st.secrets["auth_lab"]
+                origem = config["origem"]
+                dominio = r"streamlit\.app"
+            url = config["url_supabase"]
             etapa = "validação da configuração"
             projeto = re.fullmatch(r"https://([a-z0-9]+)\.supabase\.co", url)
-            if not projeto or not re.fullmatch(r"https://[a-z0-9-]+\.streamlit\.app", origem):
+            if (not projeto or projeto[1] != PROJETO_LAB
+                    or not re.fullmatch(rf"https://[a-z0-9-]+\.{dominio}", origem)):
                 raise ValueError
             cifra, chave = config["cifra"], config["chave_publicavel"]
             if not chave.startswith("sb_publishable_"):

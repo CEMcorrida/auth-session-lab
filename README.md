@@ -33,3 +33,11 @@ O aplicativo exige TLS com validação do nome do servidor e confere o papel res
 Em um ambiente virtual, instale `requirements.txt` e `playwright==1.65.2`. Instale Chromium com `python -m playwright install chromium`. Na raiz do pacote, execute `python -m unittest tests.test_sessoes -v` e `python -m tests.test_navegador`. A suíte usa TLS local, banco SQLite temporário e autenticação simulada, com Chromium desktop e emulação de Pixel 7.
 
 [Implantação no Streamlit](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [Secrets no Streamlit](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) · [Conexão Postgres e pooler do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Limites do Supabase Free](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+## Hospedagem de homologação no Render
+
+A branch `homologacao-render` inclui um serviço web Python do plano Free. O banco e o Auth continuam no projeto Supabase `AUTH-SESSION-LAB`. Use um workspace sem método de pagamento ou com o limite de gastos definido em zero.
+
+Crie um serviço web usando o repositório público `CEMcorrida/auth-session-lab` e selecione a branch `homologacao-render`. A configuração de build, inicialização e saúde está em `render.yaml`. Use a configuração manual do serviço se o painel de Blueprints não permitir escolher a branch.
+
+Configure `AUTH_LAB_SECRETS` como variável de ambiente do serviço. O conteúdo usa o mesmo TOML da seção `[auth_lab]`, com os campos `url_supabase`, `chave_publicavel`, `postgres`, `ca_pem` e `cifra` do laboratório. A origem é obtida da variável `RENDER_EXTERNAL_URL` fornecida pelo Render. Valide a implantação com o roteiro de aprovação acima usando a URL HTTPS do serviço.
